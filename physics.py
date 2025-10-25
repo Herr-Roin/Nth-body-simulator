@@ -15,7 +15,7 @@ class Physics():
                
     
     def movement(self,dt):
-        self.g = -self.mass/(self.distance**2) if self.distance else 0
+        self.g = -G*((self.mass/((self.distance*PtM)**2)))/PtM if self.distance else 0
         self.grav_direction = self.grav_direction.normalize() if self.grav_direction else self.grav_direction
         for body in all_bodies:
             if body!=self:
@@ -41,9 +41,9 @@ class Body(pygame.sprite.Sprite,Physics):
         self.movement(dt)
         
         
-center_body=Body(all_bodies,circle_surf,(winx/2,winy/2), 1000000, (0,0))
-test_body=Body(all_bodies,circle_surf,(center_body.rect.centerx+300,center_body.rect.centery),200000,(0,-80))
-test_body2=Body(all_bodies,circle_surf,(center_body.rect.centerx-300,center_body.rect.centery),400000,(0,49))
+center_body=Body(all_bodies,circle_surf,(winx/2,winy/2), 5.972E24, (0,0))
+test_body=Body(all_bodies,circle_surf,(center_body.rect.centerx+384,center_body.rect.centery),7.347E22,(0,1022/PtM))
+
 
 
         

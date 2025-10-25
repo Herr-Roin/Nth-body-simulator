@@ -20,7 +20,7 @@ class Game():
                 if event.type==pygame.QUIT:
                     self.running=False
         
-            dt=self.clock.tick(100)/1000
+            dt=(self.clock.tick(100)/1000)*time_boost
             self.display_surface.fill((190,190,190))
             all_bodies.draw(self.display_surface)
             
