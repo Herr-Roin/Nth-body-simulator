@@ -66,6 +66,33 @@ class Body(pygame.sprite.Sprite,Physics):
 #         self.image=surf
 #         self.rect=self.image.get_frect(center=pygame.mouse.get_pos())
 
+class FakeSprite(pygame.sprite.Sprite):
+    def __init__(self, groups,surf,mass):
+        super().__init__(groups)
+        self.image=surf
+        self.rect=self.image.get_frect(center=(0,0))
+        self.is_frozen=False
+        self.mass=mass
+        self.velocity=pygame.math.Vector2()
+        self.display_surface=pygame.display.get_surface()
+        
+        
+    def update(self,dt):
+        self.mouse_pos=pygame.math.Vector2(pygame.mouse.get_pos())
+        if not self.is_frozen:
+          self.rect.center=self.mouse_pos
+          self.current_pos=self.mouse_pos
+          
+        if self.is_frozen:
+            pygame.draw.line(self.display_surface,(0,0,0),self.rect.center,self.mouse_pos,4)
+            self.velocity=self.mouse_pos-self.rect.center
+            if pygame.mouse.get_just_pressed()[0]:
+                Body(all_bodies,circle_surf,self.current_pos,self.mass,(self.velocity/PtM)*10)
+                self.kill()
+        if pygame.mouse.get_just_pressed()[0]:
+            self.is_frozen=True
+            
+
 class Interface(pygame.sprite.Sprite):
     def __init__(self,groups):
         super().__init__(groups)
@@ -75,7 +102,15 @@ class Interface(pygame.sprite.Sprite):
         self.text=""
         self.pos=(20,60)
         self.font=pygame.font.Font(None,50)
-                  
+        self.mass=0
+        
+    def return_mass(self):
+        try:
+            mass=float(self.text)
+            return mass
+        except ValueError:
+            return 0
+                   
     def inp(self,event):
         if pygame.mouse.get_pos()<=self.rect.topright and pygame.mouse.get_just_pressed()[0]:
             self.is_typing=True
@@ -83,6 +118,10 @@ class Interface(pygame.sprite.Sprite):
             if self.is_typing:
                 if event.key == pygame.K_RETURN:
                     self.is_typing = False
+                    #Building process
+                    self.mass=self.return_mass()
+                    FakeSprite(interface_statics,circle_surf,self.mass)
+                    
                 elif event.key == pygame.K_BACKSPACE:
                     self.text=self.text[:-1]
                 else:
@@ -92,6 +131,7 @@ class Interface(pygame.sprite.Sprite):
     def draw(self,surf):
         text_surface=self.font.render(self.text,True,(0,0,0))
         surf.blit(text_surface,self.pos)
+    
         
         
 interface=Interface(interface_statics)
