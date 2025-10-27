@@ -3,10 +3,12 @@ import random as ran
 import pygame
 from settings_and_conversions import *
 
-
+pygame.init()
 
 display_surface=pygame.display.set_mode((winx,winy))
 circle_surf=pygame.transform.scale_by(pygame.image.load("images\Simple Circle.png"),0.02)
+input_surf=pygame.transform.scale_by(pygame.image.load("images\inputbox.png"),0.5)
+none_surf=pygame.image.load("images\\none.png")
 
 class Group(pygame.sprite.Group):
     def __init__(self):
@@ -17,7 +19,11 @@ class Group(pygame.sprite.Group):
         for sprite in self:
              self.display_surface.blit(sprite.image, sprite.rect.center)
              
+
+             
 all_bodies=Group()
+interface_colliders=pygame.sprite.Group()
+interface_statics=pygame.sprite.Group()
 
 class Physics():
     def gravityvector(self):
@@ -54,8 +60,44 @@ class Body(pygame.sprite.Sprite,Physics):
         self.gravityvector()
         self.movement(dt)
 
+# class MouseFollow(pygame.sprite.Sprite):
+#     def __init__(self, groups,surf):
+#         super().__init__(groups)
+#         self.image=surf
+#         self.rect=self.image.get_frect(center=pygame.mouse.get_pos())
+
+class Interface(pygame.sprite.Sprite):
+    def __init__(self,groups):
+        super().__init__(groups)
+        self.image=input_surf
+        self.rect=self.image.get_frect(topleft=(0,0))
+        self.is_typing=False
+        self.text=""
+        self.pos=(20,60)
+        self.font=pygame.font.Font(None,50)
+                  
+    def inp(self,event):
+        if pygame.mouse.get_pos()<=self.rect.topright and pygame.mouse.get_just_pressed()[0]:
+            self.is_typing=True
+        if event.type==pygame.KEYDOWN:
+            if self.is_typing:
+                if event.key == pygame.K_RETURN:
+                    self.is_typing = False
+                elif event.key == pygame.K_BACKSPACE:
+                    self.text=self.text[:-1]
+                else:
+                    if event.unicode.isdigit() or event.unicode == '.' or event.unicode == "E":
+                            self.text += event.unicode
+                
+    def draw(self,surf):
+        text_surface=self.font.render(self.text,True,(0,0,0))
+        surf.blit(text_surface,self.pos)
+        
+        
+interface=Interface(interface_statics)
 
 
+        
 class Game():
     def __init__(self,screen):
         self.display_surface=screen
@@ -68,12 +110,15 @@ class Game():
             for event in pygame.event.get():
                 if event.type==pygame.QUIT:
                     self.running=False
+                interface.inp(event)
         
             dt=(self.clock.tick(100)/1000)*time_boost
             self.display_surface.fill((190,190,190))
             all_bodies.draw()
             all_bodies.update(dt)
-            
+            interface_statics.draw(self.display_surface)
+            interface_statics.update(dt)
+            interface.draw(self.display_surface)
             pygame.display.update()            
         
 center_body=Body(all_bodies,circle_surf,(winx/2,winy/2), 5.972E24, (0,0))
