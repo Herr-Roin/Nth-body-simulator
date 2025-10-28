@@ -19,30 +19,42 @@ class Group(pygame.sprite.Group):
         for sprite in self:
              self.display_surface.blit(sprite.image, sprite.rect.center)
              
-
+class CameraGroup(pygame.sprite.Group):
+    def __init__(self):
+        super().__init__()
+        self.display_surface=pygame.display.get_surface()
+        self.offsett=pygame.math.Vector2()
+        self.position=pygame.math.Vector2()
+        
+        
+    def draw(self,dt):
+        for sprite in self:
+            self.move_input=pygame.key.get_pressed()
+            #shifting
+            self.offsett.x=-self.move_input[pygame.K_RIGHT]+self.move_input[pygame.K_LEFT]
+            self.offsett.y=-self.move_input[pygame.K_DOWN]+self.move_input[pygame.K_UP]
+            self.position += self.offsett*0.004*dt
+            self.display_surface.blit(sprite.image,sprite.rect.center+self.position)
+        return self.position
              
-all_bodies=Group()
-interface_colliders=pygame.sprite.Group()
+all_bodies=CameraGroup()
+interface_non_statics=CameraGroup()
 interface_statics=pygame.sprite.Group()
 
 class Physics():
-    def gravityvector(self):
+    def gravityvector(self,dt):
         for body in all_bodies:
             if body!=self:
-                self.grav_direction=pygame.math.Vector2((
+                grav_direction=pygame.math.Vector2((
                 self.rect.centerx-body.rect.centerx,
                 self.rect.centery-body.rect.centery))
                 
-                self.distance = self.grav_direction.magnitude()
-               
-    
-    def movement(self,dt):
-        self.g = -G*((self.mass/((self.distance*PtM)**2)))/PtM if self.distance else 0
-        self.grav_direction = self.grav_direction.normalize() if self.grav_direction else self.grav_direction
-        for body in all_bodies:
-            if body!=self:
-             self.velocity+=body.g*self.grav_direction*dt
-             
+                distance = grav_direction.magnitude()
+                
+                grav_direction = grav_direction.normalize() if grav_direction else grav_direction
+                self.g = -G*((body.mass/((distance*PtM)**2)))/PtM if distance else 0
+                self.velocity+=self.g*grav_direction*dt 
+                
         self.rect.center+=self.velocity*dt
     
 class Body(pygame.sprite.Sprite,Physics):
@@ -57,14 +69,8 @@ class Body(pygame.sprite.Sprite,Physics):
         
                 
     def update(self,dt):
-        self.gravityvector()
-        self.movement(dt)
+        self.gravityvector(dt)
 
-# class MouseFollow(pygame.sprite.Sprite):
-#     def __init__(self, groups,surf):
-#         super().__init__(groups)
-#         self.image=surf
-#         self.rect=self.image.get_frect(center=pygame.mouse.get_pos())
 
 class FakeSprite(pygame.sprite.Sprite):
     def __init__(self, groups,surf,mass):
@@ -77,11 +83,11 @@ class FakeSprite(pygame.sprite.Sprite):
         self.display_surface=pygame.display.get_surface()
         
         
-    def update(self,dt):
+    def update(self,dt,offset):
         self.mouse_pos=pygame.math.Vector2(pygame.mouse.get_pos())
         if not self.is_frozen:
           self.rect.center=self.mouse_pos
-          self.current_pos=self.mouse_pos
+          self.current_pos=self.mouse_pos-offset
           
         if self.is_frozen:
             pygame.draw.line(self.display_surface,(0,0,0),self.rect.center,self.mouse_pos,4)
@@ -91,6 +97,7 @@ class FakeSprite(pygame.sprite.Sprite):
                 self.kill()
         if pygame.mouse.get_just_pressed()[0]:
             self.is_frozen=True
+            
             
 
 class Interface(pygame.sprite.Sprite):
@@ -120,7 +127,7 @@ class Interface(pygame.sprite.Sprite):
                     self.is_typing = False
                     #Building process
                     self.mass=self.return_mass()
-                    FakeSprite(interface_statics,circle_surf,self.mass)
+                    FakeSprite((interface_statics,interface_non_statics),circle_surf,self.mass)
                     
                 elif event.key == pygame.K_BACKSPACE:
                     self.text=self.text[:-1]
@@ -154,13 +161,18 @@ class Game():
         
             dt=(self.clock.tick(100)/1000)*time_boost
             self.display_surface.fill((190,190,190))
-            all_bodies.draw()
+            offset=all_bodies.draw(dt)
+            print(offset)
             all_bodies.update(dt)
             interface_statics.draw(self.display_surface)
-            interface_statics.update(dt)
+            interface_statics.update(dt,offset)
             interface.draw(self.display_surface)
+            
             pygame.display.update()            
         
-center_body=Body(all_bodies,circle_surf,(winx/2,winy/2), 5.972E24, (0,0))
-test_body=Body(all_bodies,circle_surf,(center_body.rect.centerx+384,center_body.rect.centery),7.347E22,(0,1022/PtM))
+center_mass=5.972E24
+test_mass=7.347E22
+center_body=Body((all_bodies),circle_surf,(winx/2,winy/2), 5.972E24, (0,0))
+test_body=Body((all_bodies),circle_surf,(center_body.rect.centerx+384,center_body.rect.centery),7.347E22,(0,1022/PtM))
+# test_body2=Body((all_bodies),circle_surf,(center_body.rect.centerx-384,center_body.rect.centery),1,(0,-122/PtM))
 Game(display_surface).run()
