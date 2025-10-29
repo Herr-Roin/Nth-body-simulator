@@ -25,7 +25,8 @@ class CameraGroup(pygame.sprite.Group):
         self.display_surface=pygame.display.get_surface()
         self.offsett=pygame.math.Vector2()
         self.position=pygame.math.Vector2()
-        
+        self.original_images={}
+        self.zoom=1
         
     def draw(self,dt):
         for sprite in self:
@@ -33,8 +34,18 @@ class CameraGroup(pygame.sprite.Group):
             #shifting
             self.offsett.x=-self.move_input[pygame.K_RIGHT]+self.move_input[pygame.K_LEFT]
             self.offsett.y=-self.move_input[pygame.K_DOWN]+self.move_input[pygame.K_UP]
-            self.position += self.offsett*0.004*dt
-            self.display_surface.blit(sprite.image,sprite.rect.center+self.position)
+            self.position += self.offsett*0.004*(1/self.zoom)*dt
+            
+            if sprite not in self.original_images:
+                self.original_images[sprite] = sprite.image.copy()
+                
+            if pygame.key.get_just_pressed()[pygame.K_i]:
+                self.zoom+=0.1
+            if pygame.key.get_just_pressed()[pygame.K_o]:
+                self.zoom-=0.1
+            sprite.image=pygame.transform.scale_by(self.original_images[sprite],self.zoom)
+                
+            self.display_surface.blit(sprite.image,sprite.rect.center+self.position)     
         return self.position
              
 all_bodies=CameraGroup()
