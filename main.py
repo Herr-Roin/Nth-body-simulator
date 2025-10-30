@@ -9,6 +9,7 @@ display_surface=pygame.display.set_mode((winx,winy))
 circle_surf=pygame.transform.scale_by(pygame.image.load("images\Simple Circle.png"),0.02)
 input_surf=pygame.transform.scale_by(pygame.image.load("images\inputbox.png"),0.5)
 none_surf=pygame.image.load("images\\none.png")
+dot_surf=pygame.image.load("images\dot.png")
 
 class Group(pygame.sprite.Group):
     def __init__(self):
@@ -84,6 +85,19 @@ class Body(pygame.sprite.Sprite,Physics):
     def update(self,dt):
         self.gravitymechanic(dt)
         self.move(dt)
+        
+class Dot(pygame.sprite.Sprite):
+    def __init__(self, groups,surf,pos):
+        super().__init__(groups)
+        self.image = surf
+        self.rect = self.image.get_frect(center=pos)
+        self.spawntime=pygame.time.get_ticks()
+        
+    def update(self):
+        if pygame.time.get_ticks()-self.spawntime>10:
+            self.kill()
+
+all_dots=CameraGroup()
 
 class FakeSprite(pygame.sprite.Sprite,Physics):
     def __init__(self, groups,surf,mass):
@@ -94,6 +108,9 @@ class FakeSprite(pygame.sprite.Sprite,Physics):
         self.mass=mass
         self.display_surface=pygame.display.get_surface()
         self.show_vectors=False
+        self.initvelocity=pygame.math.Vector2()
+        self.velocity=pygame.math.Vector2()
+        self.point=pygame.math.Vector2()
         
     def update(self,dt,offset):
         self.mouse_pos=pygame.math.Vector2(pygame.mouse.get_pos())
@@ -101,17 +118,38 @@ class FakeSprite(pygame.sprite.Sprite,Physics):
             self.show_vectors= not self.show_vectors
             
         if not self.is_frozen:
-          self.rect.center=self.mouse_pos
+          self.rect.topleft=self.mouse_pos
           self.current_pos=self.mouse_pos-offset
-          
+        
         if self.is_frozen:
             pygame.draw.line(self.display_surface,(0,0,0),self.rect.center,self.mouse_pos,4)
             if self.show_vectors:
                 pygame.draw.line(self.display_surface,(0,200,0),self.rect.center,(self.mouse_pos.x,self.rect.centery),4)
                 pygame.draw.line(self.display_surface,(0,0,200),(self.mouse_pos.x,self.rect.centery),(self.mouse_pos),4)
                 
+            self.velocity=(self.mouse_pos-self.rect.center)/PtM*10
+            self.point.x=self.rect.centerx
+            self.point.y=self.rect.centery
+            
+            for i in range(500):
+                for body in all_bodies:
+                    if body!=self:
+                        grav_direction=pygame.math.Vector2((
+                        self.point.x-body.rect.centerx,
+                        self.point.y-body.rect.centery))
+                        
+                        distance = grav_direction.magnitude()
+                        
+                        grav_direction = grav_direction.normalize() if grav_direction else grav_direction
+                        g = -G*((body.mass/((distance*PtM)**2)))/PtM if distance else 0
+                        self.velocity+=g*grav_direction*dt 
+                        
+                self.point+=self.velocity*dt
+                Dot(all_dots,dot_surf,self.point)
+           
             if pygame.mouse.get_just_pressed()[0]:
-                Body(all_bodies,circle_surf,self.current_pos,self.mass,(self.mouse_pos-self.rect.center)/PtM*10)
+                Body(all_bodies,circle_surf,self.rect.center,self.mass,(self.mouse_pos-self.rect.center)/PtM*10)
+                
                 self.kill()
         if pygame.mouse.get_just_pressed()[0]:
             self.is_frozen=True
@@ -183,6 +221,8 @@ class Game():
             all_bodies.update(dt)
             interface_statics.draw(self.display_surface)
             interface_statics.update(dt,offset)
+            all_dots.draw(dt)
+            all_dots.update()
             interface.draw(self.display_surface)
             
             pygame.display.update()            
