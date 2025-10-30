@@ -53,7 +53,7 @@ interface_non_statics=CameraGroup()
 interface_statics=pygame.sprite.Group()
 
 class Physics():
-    def gravityvector(self,dt):
+    def gravitymechanic(self,dt):
         for body in all_bodies:
             if body!=self:
                 grav_direction=pygame.math.Vector2((
@@ -63,10 +63,12 @@ class Physics():
                 distance = grav_direction.magnitude()
                 
                 grav_direction = grav_direction.normalize() if grav_direction else grav_direction
-                self.g = -G*((body.mass/((distance*PtM)**2)))/PtM if distance else 0
-                self.velocity+=self.g*grav_direction*dt 
-                
-        self.rect.center+=self.velocity*dt
+                g = -G*((body.mass/((distance*PtM)**2)))/PtM if distance else 0
+                self.velocity+=g*grav_direction*dt 
+        return self.velocity
+    
+    def move(self,dt):
+     self.rect.center+=self.velocity*dt
     
 class Body(pygame.sprite.Sprite,Physics):
     def __init__(self, groups,surf,pos, mass, initveloc):
@@ -80,31 +82,36 @@ class Body(pygame.sprite.Sprite,Physics):
         
                 
     def update(self,dt):
-        self.gravityvector(dt)
+        self.gravitymechanic(dt)
+        self.move(dt)
 
-
-class FakeSprite(pygame.sprite.Sprite):
+class FakeSprite(pygame.sprite.Sprite,Physics):
     def __init__(self, groups,surf,mass):
         super().__init__(groups)
         self.image=surf
         self.rect=self.image.get_frect(center=(0,0))
         self.is_frozen=False
         self.mass=mass
-        self.velocity=pygame.math.Vector2()
         self.display_surface=pygame.display.get_surface()
-        
+        self.show_vectors=False
         
     def update(self,dt,offset):
         self.mouse_pos=pygame.math.Vector2(pygame.mouse.get_pos())
+        if pygame.key.get_just_pressed()[pygame.K_c]:
+            self.show_vectors= not self.show_vectors
+            
         if not self.is_frozen:
           self.rect.center=self.mouse_pos
           self.current_pos=self.mouse_pos-offset
           
         if self.is_frozen:
             pygame.draw.line(self.display_surface,(0,0,0),self.rect.center,self.mouse_pos,4)
-            self.velocity=self.mouse_pos-self.rect.center
+            if self.show_vectors:
+                pygame.draw.line(self.display_surface,(0,200,0),self.rect.center,(self.mouse_pos.x,self.rect.centery),4)
+                pygame.draw.line(self.display_surface,(0,0,200),(self.mouse_pos.x,self.rect.centery),(self.mouse_pos),4)
+                
             if pygame.mouse.get_just_pressed()[0]:
-                Body(all_bodies,circle_surf,self.current_pos,self.mass,(self.velocity/PtM)*10)
+                Body(all_bodies,circle_surf,self.current_pos,self.mass,(self.mouse_pos-self.rect.center)/PtM*10)
                 self.kill()
         if pygame.mouse.get_just_pressed()[0]:
             self.is_frozen=True
@@ -173,7 +180,6 @@ class Game():
             dt=(self.clock.tick(100)/1000)*time_boost
             self.display_surface.fill((190,190,190))
             offset=all_bodies.draw(dt)
-            print(offset)
             all_bodies.update(dt)
             interface_statics.draw(self.display_surface)
             interface_statics.update(dt,offset)
