@@ -1,4 +1,3 @@
-import pygame
 
 winx=1280
 winy=1000
